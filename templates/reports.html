@@ -1,0 +1,94 @@
+{% extends "base.html" %}
+{% block title %}Reports{% endblock %}
+{% block heading %}Attendance reports{% endblock %}
+{% block content %}
+<div class="section-toolbar">
+  <div>
+    <h2>{{ report.title }}</h2>
+    <p class="muted">MySQL-backed reports with role-aware access and CSV export.</p>
+  </div>
+</div>
+
+<section class="panel report-filters">
+  <form method="get" action="{{ url_for('reports.index') }}" class="report-filter-form">
+    <div class="form-field">
+      <label for="report-type">Report</label>
+      <select class="form-select" id="report-type" name="report_type">
+        {% for key, option in reports.items() %}
+          <option value="{{ key }}" {% if report_type == key %}selected{% endif %}>{{ option.title }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    {% if current_user.role != 'student' %}
+    <div class="form-field">
+      <label for="student-filter">Student</label>
+      <select class="form-select" id="student-filter" name="student_id">
+        <option value="">All students</option>
+        {% for student in students %}
+          <option value="{{ student.student_id }}" {% if filters.student_id == student.student_id %}selected{% endif %}>{{ student.full_name }} ({{ student.student_number }})</option>
+        {% endfor %}
+      </select>
+    </div>
+    {% endif %}
+    <div class="form-field">
+      <label for="subject-filter">Subject</label>
+      <select class="form-select" id="subject-filter" name="subject_id">
+        <option value="">All subjects</option>
+        {% for subject in subjects %}
+          <option value="{{ subject.subject_id }}" {% if filters.subject_id == subject.subject_id %}selected{% endif %}>{{ subject.subject_code }} · {{ subject.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="form-field">
+      <label for="report-start-date">From date</label>
+      <input class="form-control" id="report-start-date" type="date" name="start_date" value="{{ filters.start_date.isoformat() if filters.start_date else '' }}">
+    </div>
+    <div class="form-field">
+      <label for="report-end-date">To date</label>
+      <input class="form-control" id="report-end-date" type="date" name="end_date" value="{{ filters.end_date.isoformat() if filters.end_date else '' }}">
+    </div>
+    <div class="form-field">
+      <label for="report-search">Search</label>
+      <input class="form-control" id="report-search" type="search" name="search" maxlength="100" value="{{ filters.search }}" placeholder="Student, subject or faculty">
+    </div>
+    <div class="report-actions">
+      <button class="button button-primary" type="submit">Apply filters</button>
+      <a class="button button-quiet" href="{{ url_for('reports.index', report_type=report_type) }}">Clear filters</a>
+      <a class="button button-secondary" href="{{ url_for('reports.export_csv', report_type=report_type, student_id=filters.student_id if current_user.role != 'student' else none, subject_id=filters.subject_id, start_date=filters.start_date.isoformat() if filters.start_date else none, end_date=filters.end_date.isoformat() if filters.end_date else none, search=filters.search) }}">Export CSV</a>
+      <button class="button button-secondary" type="button" onclick="window.print()">Print</button>
+    </div>
+  </form>
+  <p class="muted report-note">Attendance threshold: {{ threshold }}%. Date filters apply to conducted sessions. Shortage status is calculated from all conducted sessions, even when a date range is selected.</p>
+</section>
+
+<section class="panel">
+  <div class="panel-heading">
+    <div>
+      <h3>{{ report.title }}</h3>
+      <p class="muted">{{ rows|length }} result{% if rows|length != 1 %}s{% endif %}</p>
+    </div>
+  </div>
+  {% if rows %}
+  <div class="table-wrap">
+    <table>
+      <thead><tr>{% for key, label in report.columns %}<th>{{ label }}</th>{% endfor %}</tr></thead>
+      <tbody>
+      {% for row in rows %}
+        <tr>{% for key, label in report.columns %}
+          {% set value = row.get(key) %}
+          <td>
+            {% if value is none %}<span class="muted">—</span>
+            {% elif key == 'attendance_percentage' %}{{ value }}%
+            {% elif key in ['is_shortage', 'target_achievable'] %}{{ 'Yes' if value else 'No' }}
+            {% else %}{{ value }}{% endif %}
+          </td>
+        {% endfor %}</tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+    <div class="empty-state">No report rows match the selected filters.</div>
+  {% endif %}
+</section>
+{% endblock %}

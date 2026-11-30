@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Attendance Portal{% endblock %} · Student Attendance</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+</head>
+<body>
+{% if current_user.is_authenticated %}
+  <div class="app-shell">
+    <aside class="sidebar">
+      <a class="brand" href="{{ url_for('dashboard') }}">
+        <span class="brand-mark">SA</span>
+        <span>Attendance<span class="brand-sub">Monitoring System</span></span>
+      </a>
+      <div class="nav-caption">Workspace</div>
+      <nav class="side-nav" aria-label="Main navigation">
+        <a href="{{ url_for('dashboard') }}">Overview</a>
+        <a href="{{ url_for('reports.index') }}">Reports</a>
+        {% if current_user.role == 'admin' %}
+          <a href="{{ url_for('management.students') }}">Students</a>
+          <a href="{{ url_for('management.faculty') }}">Faculty</a>
+        {% endif %}
+        {% if current_user.role in ['admin', 'faculty'] %}
+          <a href="{{ url_for('management.subjects') }}">Subjects</a>
+          <a href="{{ url_for('management.enrollments') }}">Enrollments</a>
+        {% endif %}
+      </nav>
+      <div class="sidebar-foot">
+        <div class="user-chip">
+          <span class="avatar">{{ current_user.full_name[:1]|upper }}</span>
+          <span class="user-name">{{ current_user.full_name }}<small>{{ current_user.role|title }}</small></span>
+        </div>
+        <form action="{{ url_for('auth.logout') }}" method="post">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="signout" type="submit">Sign out</button>
+        </form>
+      </div>
+    </aside>
+    <main class="main-panel">
+      <header class="topbar">
+        <div><span class="eyebrow">COLLEGE PORTAL</span><h1>{% block heading %}Overview{% endblock %}</h1></div>
+        <span class="topbar-note">Student Attendance Monitoring</span>
+      </header>
+      <section class="page-content">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+          {% if messages %}
+            <div class="alerts" aria-live="polite">
+              {% for category, message in messages %}
+                <div class="alert alert-{{ category }}">{{ message }}</div>
+              {% endfor %}
+            </div>
+          {% endif %}
+        {% endwith %}
+        {% block content %}{% endblock %}
+      </section>
+    </main>
+  </div>
+{% else %}
+  <main class="auth-shell">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        <div class="alerts">
+          {% for category, message in messages %}
+            <div class="alert alert-{{ category }}">{{ message }}</div>
+          {% endfor %}
+        </div>
+      {% endif %}
+    {% endwith %}
+    {% block auth_content %}{% endblock %}
+  </main>
+{% endif %}
+</body>
+</html>

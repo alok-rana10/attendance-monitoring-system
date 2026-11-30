@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Sign in{% endblock %}
+{% block auth_content %}
+<section class="login-card">
+  <div class="login-brand"><span class="brand-mark">SA</span><span class="eyebrow">COLLEGE PORTAL</span></div>
+  <h1>Welcome back</h1>
+  <p class="muted">Sign in with your college account to continue.</p>
+  <form method="post" class="stack-form" novalidate>
+    {{ form.hidden_tag() }}
+    <div class="form-field">
+      {{ form.email.label }}
+      {{ form.email(**{'class': 'form-control', 'autocomplete': 'username', 'placeholder': 'name@college.edu'}) }}
+      {% for error in form.email.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
+    </div>
+    <div class="form-field">
+      {{ form.password.label }}
+      {{ form.password(**{'class': 'form-control', 'autocomplete': 'current-password', 'placeholder': 'Your password'}) }}
+      {% for error in form.password.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
+    </div>
+    <label class="remember">{{ form.remember() }} Remember me</label>
+    {{ form.submit(**{'class': 'button button-primary button-wide'}) }}
+  </form>
+  <p class="login-foot">Account access is managed by your college administrator.</p>
+</section>
+{% endblock %}

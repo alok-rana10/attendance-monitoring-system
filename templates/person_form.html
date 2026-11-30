@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% from "_form_fields.html" import render_fields %}
+{% block title %}{{ 'Edit' if editing else 'Add' }} {{ kind|title }}{% endblock %}
+{% block heading %}{{ 'Edit' if editing else 'Add' }} {{ kind|title }}{% endblock %}
+{% block content %}
+<section class="panel form-panel">
+  <div class="panel-heading"><div><h3>{{ 'Update' if editing else 'Create' }} {{ kind }} profile</h3><p class="muted">Profile and account details are stored in MySQL.</p></div></div>
+  <form method="post" class="form-grid" novalidate>
+    {{ render_fields(form) }}
+    <div class="form-actions">
+      {{ form.submit(**{'class': 'button button-primary'}) }}
+      <a class="button button-quiet" href="{{ url_for('management.students' if kind == 'student' else 'management.faculty') }}">Cancel</a>
+    </div>
+  </form>
+</section>
+{% endblock %}

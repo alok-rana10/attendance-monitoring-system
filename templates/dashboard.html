@@ -1,0 +1,172 @@
+{% extends "base.html" %}
+{% block title %}Overview{% endblock %}
+{% block heading %}Overview{% endblock %}
+{% block content %}
+<div class="welcome-row">
+  <div>
+    <h2>Hello, {{ current_user.full_name.split()[0] }}</h2>
+    <p class="muted">Attendance analytics and shortage outlook.</p>
+  </div>
+  <span class="role-pill">{{ role|title }} · threshold {{ analytics.threshold|default(config.ATTENDANCE_THRESHOLD) }}%</span>
+</div>
+
+{% if role == 'admin' %}
+<div class="metric-grid">
+  <article class="metric-card"><span>Students</span><strong>{{ metrics.students }}</strong><small>Registered profiles</small></article>
+  <article class="metric-card"><span>Faculty</span><strong>{{ metrics.faculty }}</strong><small>Teaching staff</small></article>
+  <article class="metric-card"><span>Subjects</span><strong>{{ metrics.subjects }}</strong><small>In the catalogue</small></article>
+  <article class="metric-card"><span>Below threshold</span><strong>{{ analytics.summary.shortage_count }}</strong><small>Active subject enrollments</small></article>
+  <article class="metric-card"><span>Attendance overview</span><strong>{% if analytics.summary.enrollments_with_data %}{{ analytics.summary.average_attendance }}%{% else %}—{% endif %}</strong><small>Weighted attendance</small></article>
+  <article class="metric-card"><span>Active enrollments</span><strong>{{ analytics.summary.active_enrollments }}</strong><small>{{ analytics.summary.enrollments_without_data }} without conducted records</small></article>
+</div>
+{% elif role == 'faculty' %}
+<div class="metric-grid metric-grid-two">
+  <article class="metric-card"><span>Assigned subjects</span><strong>{{ metrics.subjects }}</strong><small>Your current teaching allocation</small></article>
+  <article class="metric-card"><span>Active students</span><strong>{{ metrics.active_students }}</strong><small>Across your subjects</small></article>
+  <article class="metric-card"><span>Attendance overview</span><strong>{% if analytics.summary.enrollments_with_data %}{{ analytics.summary.average_attendance }}%{% else %}—{% endif %}</strong><small>Weighted attendance across active enrollments</small></article>
+  <article class="metric-card"><span>Shortages</span><strong>{{ analytics.summary.shortage_count }}</strong><small>Below {{ analytics.threshold }}%</small></article>
+</div>
+{% else %}
+<div class="profile-card">
+  <div class="avatar avatar-large">{{ metrics.profile.full_name[:1]|upper }}</div>
+  <div><span class="eyebrow">STUDENT PROFILE</span><h2>{{ metrics.profile.full_name }}</h2><p class="muted">{{ metrics.profile.student_number }} · {{ metrics.profile.program }} · Year {{ metrics.profile.academic_year }}</p></div>
+</div>
+<div class="metric-grid metric-grid-two">
+  <article class="metric-card"><span>Overall attendance</span><strong>{% if analytics.summary.enrollments_with_data %}{{ analytics.summary.average_attendance }}%{% else %}—{% endif %}</strong><small>Weighted across {{ analytics.summary.enrollments_with_data }} subjects with records</small></article>
+  <article class="metric-card"><span>Subject warnings</span><strong>{{ analytics.summary.shortage_count }}</strong><small>Below the {{ analytics.threshold }}% threshold</small></article>
+  <article class="metric-card"><span>Classes attended</span><strong>{{ analytics.summary.total_attended }}</strong><small>Present or late</small></article>
+  <article class="metric-card"><span>Classes missed</span><strong>{{ analytics.summary.total_missed }}</strong><small>Includes unmarked conducted classes</small></article>
+</div>
+{% endif %}
+
+<section class="chart-grid" aria-label="Attendance charts">
+  <article class="panel chart-panel"><div class="panel-heading"><div><h3>Attendance distribution</h3><p class="muted">Active enrollments against the configured threshold.</p></div></div><div class="chart-wrap"><canvas id="attendanceDistribution" aria-label="Attendance distribution chart"></canvas></div></article>
+  <article class="panel chart-panel"><div class="panel-heading"><div><h3>Subject-wise attendance</h3><p class="muted">Weighted attendance by subject.</p></div></div><div class="chart-wrap"><canvas id="subjectAttendance" aria-label="Subject attendance chart"></canvas></div></article>
+  <article class="panel chart-panel"><div class="panel-heading"><div><h3>Shortage risk distribution</h3><p class="muted">Risk from current counts and remaining scheduled classes.</p></div></div><div class="chart-wrap"><canvas id="shortageDistribution" aria-label="Shortage risk distribution chart"></canvas></div></article>
+  <article class="panel chart-panel"><div class="panel-heading"><div><h3>Attendance trend</h3><p class="muted">Recorded class attendance by day.</p></div></div><div class="chart-wrap"><canvas id="attendanceTrend" aria-label="Attendance trend chart"></canvas></div></article>
+</section>
+
+{% if role == 'student' %}
+<section class="panel">
+  <div class="panel-heading"><div><h3>My subject attendance</h3><p class="muted">A warning appears only when a subject has conducted classes and is below threshold.</p></div><span class="count-pill">{{ analytics.enrollments|length }} active subjects</span></div>
+  {% if analytics.enrollments %}
+  <div class="table-wrap"><table><thead><tr><th>Subject</th><th>Attendance</th><th>Attended / missed</th><th>Conducted</th><th>Future needed</th><th>Remaining</th><th>Recent-pace estimate</th><th>Risk</th></tr></thead><tbody>
+    {% for row in analytics.enrollments %}
+    <tr>
+      <td><strong>{{ row.subject_code }}</strong><small class="cell-sub">{{ row.subject_name }} · Semester {{ row.semester }}</small></td>
+      <td>{% if row.attendance_percentage is not none %}{{ row.attendance_percentage }}%{% else %}<span class="muted">No records</span>{% endif %}{% if row.is_shortage %}<small class="field-error">Below threshold</small>{% endif %}</td>
+      <td>{{ row.attended_classes }} / {{ row.missed_classes }}<small class="cell-sub">missed includes unmarked</small></td>
+      <td>{{ row.total_classes }}<small class="cell-sub">{{ row.excused_classes }} excused</small></td>
+      <td>{% if row.required_future_attendance is not none %}{{ row.required_future_attendance }}{% if not row.target_achievable %}<small class="field-error">Not achievable</small>{% endif %}{% else %}—{% endif %}</td>
+      <td>{{ row.remaining_classes }}</td>
+      <td>{% if row.predicted_final_percentage is not none %}{{ row.predicted_final_percentage }}%{% else %}—{% endif %}<small class="cell-sub">not guaranteed</small></td>
+      <td><span class="risk risk-{{ row.risk_category }}">{{ row.risk_category|title }}</span></td>
+    </tr>
+    {% endfor %}
+  </tbody></table></div>
+  {% else %}<div class="empty-state">No active subject enrollments yet.</div>{% endif %}
+</section>
+{% else %}
+<section class="panel">
+  <div class="panel-heading"><div><h3>Student attendance</h3><p class="muted">Subject-level results and future-attendance estimates. Estimates are not guarantees.</p></div><span class="count-pill">{{ analytics.enrollments|length }} active enrollments</span></div>
+  {% if analytics.enrollments %}
+  <div class="table-wrap"><table><thead><tr><th>Student</th><th>Subject</th><th>Attendance</th><th>Attended / missed</th><th>Conducted</th><th>Future needed</th><th>Remaining</th><th>Estimate</th><th>Risk</th></tr></thead><tbody>
+    {% for row in analytics.enrollments %}
+    <tr>
+      <td><strong>{{ row.student_name }}</strong><small class="cell-sub">{{ row.student_number }}</small></td>
+      <td><strong>{{ row.subject_code }}</strong><small class="cell-sub">{{ row.subject_name }}</small></td>
+      <td>{% if row.attendance_percentage is not none %}{{ row.attendance_percentage }}%{% else %}<span class="muted">No records</span>{% endif %}{% if row.is_shortage %}<small class="field-error">Below threshold</small>{% endif %}</td>
+      <td>{{ row.attended_classes }} / {{ row.missed_classes }}<small class="cell-sub">missed includes unmarked</small></td>
+      <td>{{ row.total_classes }}<small class="cell-sub">{{ row.excused_classes }} excused</small></td>
+      <td>{% if row.required_future_attendance is not none %}{{ row.required_future_attendance }}{% if not row.target_achievable %}<small class="field-error">Not achievable</small>{% endif %}{% else %}—{% endif %}</td>
+      <td>{{ row.remaining_classes }}</td>
+      <td>{% if row.predicted_final_percentage is not none %}{{ row.predicted_final_percentage }}%{% else %}—{% endif %}<small class="cell-sub">not guaranteed</small></td>
+      <td><span class="risk risk-{{ row.risk_category }}">{{ row.risk_category|title }}</span></td>
+    </tr>
+    {% endfor %}
+  </tbody></table></div>
+  {% else %}<div class="empty-state">No active enrollments were found for this view.</div>{% endif %}
+</section>
+{% endif %}
+
+{% if analytics.shortages %}
+<section class="panel">
+  <div class="panel-heading"><div><h3>{% if role == 'student' %}Attendance warnings{% else %}Shortage list{% endif %}</h3><p class="muted">Current attendance is below {{ analytics.threshold }}%.</p></div><span class="count-pill">{{ analytics.shortages|length }} flagged</span></div>
+  <div class="table-wrap"><table><thead><tr>{% if role != 'student' %}<th>Student</th>{% endif %}<th>Subject</th><th>Current</th><th>Attended</th><th>Missed</th><th>Classes needed in a row</th><th>Future schedule</th></tr></thead><tbody>
+    {% for row in analytics.shortages %}
+    <tr>
+      {% if role != 'student' %}<td><strong>{{ row.student_name }}</strong><small class="cell-sub">{{ row.student_number }}</small></td>{% endif %}
+      <td><strong>{{ row.subject_code }}</strong><small class="cell-sub">{{ row.subject_name }} · {{ row.faculty_name }}</small></td>
+      <td><span class="risk risk-critical">{{ row.attendance_percentage }}%</span></td><td>{{ row.attended_classes }}</td><td>{{ row.missed_classes }}</td>
+      <td>{% if row.classes_needed_consecutively is not none %}{{ row.classes_needed_consecutively }}{% else %}Not reachable with perfect attendance{% endif %}</td>
+      <td>{% if row.target_achievable %}Target mathematically achievable{% else %}Not achievable with {{ row.remaining_classes }} remaining{% endif %}</td>
+    </tr>
+    {% endfor %}
+  </tbody></table></div>
+</section>
+{% elif role == 'student' and analytics.summary.enrollments_with_data > 0 %}
+<section class="panel"><div class="empty-state">No subject is currently below the configured attendance threshold.</div></section>
+{% endif %}
+
+{% if role == 'admin' %}
+<section class="panel">
+  <div class="panel-heading"><div><h3>Student-wise attendance</h3><p class="muted">Weighted attendance across active subjects; students without conducted records are omitted.</p></div></div>
+  {% if analytics.students %}<div class="table-wrap"><table><thead><tr><th>Student</th><th>Active subjects</th><th>Attended</th><th>Missed</th><th>Conducted</th><th>Overall attendance</th><th>Shortage subjects</th></tr></thead><tbody>
+    {% for student in analytics.students %}<tr><td><strong>{{ student.student_name }}</strong><small class="cell-sub">{{ student.student_number }}</small></td><td>{{ student.active_subjects }}</td><td>{{ student.attended_classes }}</td><td>{{ student.missed_classes }}</td><td>{{ student.total_classes }}</td><td>{% if student.attendance_percentage is not none %}{{ student.attendance_percentage }}%{% else %}—{% endif %}</td><td>{{ student.shortage_subjects }}</td></tr>{% endfor %}
+  </tbody></table></div>{% else %}<div class="empty-state">No student attendance analytics are available yet.</div>{% endif %}
+</section>
+<section class="panel">
+  <div class="panel-heading"><div><h3>Subject analytics</h3><p class="muted">Attendance and shortage counts grouped by subject.</p></div></div>
+  {% if analytics.subjects %}<div class="table-wrap"><table><thead><tr><th>Subject</th><th>Faculty</th><th>Active enrollments</th><th>Attended</th><th>Missed</th><th>Average</th><th>Shortages</th></tr></thead><tbody>
+    {% for subject in analytics.subjects %}<tr><td><strong>{{ subject.subject_code }}</strong><small class="cell-sub">{{ subject.subject_name }} · Semester {{ subject.semester }}</small></td><td>{{ subject.faculty_name }}</td><td>{{ subject.active_enrollments }}</td><td>{{ subject.attended_classes }}</td><td>{{ subject.missed_classes }}</td><td>{% if subject.attendance_percentage is not none %}{{ subject.attendance_percentage }}%{% else %}—{% endif %}</td><td>{{ subject.shortage_students }}</td></tr>{% endfor %}
+  </tbody></table></div>{% else %}<div class="empty-state">No active subject analytics are available.</div>{% endif %}
+</section>
+<section class="panel">
+  <div class="panel-heading"><div><h3>Faculty-wise subject statistics</h3><p class="muted">Assigned subjects, active enrollments and shortage counts.</p></div></div>
+  {% if analytics.faculty_statistics %}<div class="table-wrap"><table><thead><tr><th>Faculty</th><th>Subjects</th><th>Active enrollments</th><th>Attended</th><th>Missed</th><th>Attendance</th><th>Shortages</th></tr></thead><tbody>
+    {% for faculty in analytics.faculty_statistics %}<tr><td><strong>{{ faculty.faculty_name }}</strong><small class="cell-sub">{{ faculty.employee_number }}</small></td><td>{{ faculty.subject_count }}</td><td>{{ faculty.active_enrollments }}</td><td>{{ faculty.attended_classes }}</td><td>{{ faculty.missed_classes }}</td><td>{% if faculty.attendance_percentage is not none %}{{ faculty.attendance_percentage }}%{% else %}—{% endif %}</td><td>{{ faculty.shortage_students }}</td></tr>{% endfor %}
+  </tbody></table></div>{% else %}<div class="empty-state">No faculty statistics are available.</div>{% endif %}
+</section>
+{% endif %}
+
+<p class="analytics-note">Attendance threshold: {{ analytics.threshold }}%. Unmarked conducted classes count as missed; excused classes are excluded from the percentage denominator. Future estimates use current attendance pace and known scheduled sessions; they are illustrative, not guaranteed.</p>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+<script>
+  const attendanceCharts = {{ chart_data|tojson }};
+  const palette = ['#d84a57', '#3458d4', '#98a5bb', '#de9e33', '#44a47c'];
+  const charts = [
+    { id: 'attendanceDistribution', type: 'doughnut', labels: attendanceCharts.distributionLabels, values: attendanceCharts.distributionValues, colors: palette },
+    { id: 'subjectAttendance', type: 'bar', labels: attendanceCharts.subjectLabels, values: attendanceCharts.subjectValues, colors: '#4567d9', percent: true },
+    { id: 'shortageDistribution', type: 'bar', labels: attendanceCharts.riskLabels, values: attendanceCharts.riskValues, colors: palette },
+    { id: 'attendanceTrend', type: 'line', labels: attendanceCharts.trendLabels, values: attendanceCharts.trendValues, colors: '#3458d4', percent: true }
+  ];
+  charts.forEach((item) => {
+    const canvas = document.getElementById(item.id);
+    if (!canvas || typeof Chart === 'undefined') return;
+    new Chart(canvas, {
+      type: item.type,
+      data: {
+        labels: item.labels,
+        datasets: [{
+          data: item.values,
+          backgroundColor: item.colors,
+          borderColor: item.type === 'line' ? item.colors : undefined,
+          borderWidth: 2,
+          borderRadius: item.type === 'bar' ? 5 : 0,
+          fill: item.type === 'line',
+          tension: 0.3,
+          spanGaps: false
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: { legend: { display: item.type === 'doughnut', position: 'bottom' } },
+        scales: item.type === 'doughnut' ? {} : {
+          y: { beginAtZero: true, max: item.percent ? 100 : undefined, ticks: { callback: (value) => item.percent ? `${value}%` : value } }
+        }
+      }
+    });
+  });
+</script>
+{% endblock %}

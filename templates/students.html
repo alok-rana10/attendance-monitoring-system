@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Students{% endblock %}
+{% block heading %}Students{% endblock %}
+{% block content %}
+<div class="section-toolbar">
+  <div><h2>Student directory</h2><p class="muted">Search and maintain student accounts and profiles.</p></div>
+  <a class="button button-primary" href="{{ url_for('management.student_create') }}">＋ Add student</a>
+</div>
+<section class="panel">
+  <form method="get" class="search-bar">
+    <label class="sr-only" for="student-search">Search students</label>
+    <input id="student-search" class="form-control" type="search" name="search" value="{{ search }}" maxlength="100" placeholder="Name, email, student number or program">
+    <button class="button button-secondary" type="submit">Search</button>
+    {% if search %}<a class="button button-quiet" href="{{ url_for('management.students') }}">Clear</a>{% endif %}
+  </form>
+  {% if students %}
+  <div class="table-wrap"><table><thead><tr><th>Student</th><th>Student number</th><th>Program</th><th>Year</th><th>Enrollments</th><th>Actions</th></tr></thead><tbody>
+    {% for student in students %}<tr>
+      <td><strong>{{ student.full_name }}</strong><small class="cell-sub">{{ student.email }}</small></td><td>{{ student.student_number }}</td><td>{{ student.program }}</td><td>{{ student.academic_year }}</td><td>{{ student.enrollment_count }}</td>
+      <td><div class="row-actions"><a class="text-link" href="{{ url_for('management.student_edit', student_id=student.student_id) }}">Edit</a><form method="post" action="{{ url_for('management.student_delete', student_id=student.student_id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="text-button text-danger" type="submit">Delete</button></form></div></td>
+    </tr>{% endfor %}
+  </tbody></table></div>
+  {% else %}<div class="empty-state">No students found. Try a different search or add a student.</div>{% endif %}
+</section>
+{% endblock %}

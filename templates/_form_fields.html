@@ -1,0 +1,14 @@
+{% macro render_fields(form) %}
+  {{ form.hidden_tag() }}
+  {% for field in form %}
+    {% if field.type not in ['CSRFTokenField', 'SubmitField'] %}
+      <div class="form-field">
+        {{ field.label }}
+        {% set css_class = 'form-select' if field.type == 'SelectField' else 'form-control' %}
+        {{ field(**{'class': css_class}) }}
+        {% if field.description %}<small class="field-help">{{ field.description }}</small>{% endif %}
+        {% for error in field.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
+      </div>
+    {% endif %}
+  {% endfor %}
+{% endmacro %}

@@ -1,0 +1,19 @@
+services:
+  - type: web
+    name: attendance-monitoring-system
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn --bind 0.0.0.0:$PORT --workers 1 --threads 4 run:app
+    healthCheckPath: /health
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: FLASK_SECRET_KEY
+        generateValue: true
+      - key: FLASK_DEBUG
+        value: "0"
+      - key: ATTENDANCE_THRESHOLD
+        value: "75"
+      - key: SESSION_COOKIE_SECURE
+        value: "1"

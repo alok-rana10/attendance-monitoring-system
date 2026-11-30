@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}Subjects{% endblock %}
+{% block heading %}Subjects{% endblock %}
+{% block content %}
+<div class="section-toolbar"><div><h2>Subject catalogue</h2><p class="muted">Browse subjects by code, instructor and semester.</p></div>{% if current_user.role == 'admin' %}<a class="button button-primary" href="{{ url_for('management.subject_create') }}">＋ Add subject</a>{% endif %}</div>
+<section class="panel">
+  <form method="get" class="search-bar"><label class="sr-only" for="subject-search">Search subjects</label><input id="subject-search" class="form-control" type="search" name="search" value="{{ search }}" maxlength="100" placeholder="Subject code, name or faculty"><label class="sr-only" for="semester-filter">Filter by semester</label><select class="form-select semester-filter" id="semester-filter" name="semester"><option value="">All semesters</option>{% for number in range(1, 9) %}<option value="{{ number }}" {% if semester|string == number|string %}selected{% endif %}>Semester {{ number }}</option>{% endfor %}</select><button class="button button-secondary" type="submit">Filter</button>{% if search or semester %}<a class="button button-quiet" href="{{ url_for('management.subjects') }}">Clear</a>{% endif %}</form>
+  {% if subjects %}<div class="table-wrap"><table><thead><tr><th>Subject</th><th>Semester</th><th>Credits</th><th>Faculty</th><th>Enrollments</th>{% if current_user.role == 'admin' %}<th>Actions</th>{% endif %}</tr></thead><tbody>
+    {% for subject in subjects %}<tr><td><strong>{{ subject.subject_code }}</strong><small class="cell-sub">{{ subject.name }}</small></td><td>{{ subject.semester }}</td><td>{{ subject.credits }}</td><td>{{ subject.faculty_name }}<small class="cell-sub">{{ subject.employee_number }}</small></td><td>{{ subject.enrollment_count }}</td>{% if current_user.role == 'admin' %}<td><a class="text-link" href="{{ url_for('management.subject_edit', subject_id=subject.subject_id) }}">Edit</a></td>{% endif %}</tr>{% endfor %}
+  </tbody></table></div>{% else %}<div class="empty-state">No subjects match these filters.</div>{% endif %}
+</section>
+{% endblock %}
